@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Altered version: builds picker, manager and API into a single exe. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Platforms>x86</Platforms>
+    <PlatformTarget>x86</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Steam Achievement Manager</AssemblyName>
+    <Version>7.2.0</Version>
+    <ApplicationIcon>..\SAM.Picker\SAM.ico</ApplicationIcon>
+    <ApplicationManifest>..\SAM.Picker\app.manifest</ApplicationManifest>
+    <StartupObject>SAM.Launcher</StartupObject>
+    <DebugType>none</DebugType>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\dist\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Compile Include="*.cs;..\SAM.API\**\*.cs;..\SAM.Game\**\*.cs;..\SAM.Picker\**\*.cs"
+             Exclude="..\**\obj\**;..\**\GlobalSuppressions.cs" />
+    <EmbeddedResource Include="..\SAM.Game\Resources.resx" LogicalName="SAM.Game.Resources.resources" />
+    <EmbeddedResource Include="..\SAM.Game\Manager.resx" LogicalName="SAM.Game.Manager.resources" />
+    <EmbeddedResource Include="..\SAM.Picker\Resources.resx" LogicalName="SAM.Picker.Resources.resources" />
+    <EmbeddedResource Include="..\SAM.Picker\GamePicker.resx" LogicalName="SAM.Picker.GamePicker.resources" />
+  </ItemGroup>
+</Project>

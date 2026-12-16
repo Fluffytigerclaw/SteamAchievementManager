@@ -497,7 +497,7 @@ namespace SAM.Game
                     Checked = isAchieved,
                     Tag = info,
                     Text = info.Name,
-                    BackColor = (def.Permission & 3) == 0 ? SAM.Theme.Back : Color.FromArgb(64, 0, 0),
+                    BackColor = (def.Permission & 3) == 0 ? SAM.Theme.Back : SAM.Theme.Locked,
                 };
 
                 info.Item = item;

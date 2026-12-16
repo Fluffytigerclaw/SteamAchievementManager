@@ -35,7 +35,7 @@ namespace SAM.Game
 
             if (args.Length == 0)
             {
-                Process.Start("SAM.Picker.exe");
+                Process.Start(Application.ExecutablePath);
                 return;
             }
 

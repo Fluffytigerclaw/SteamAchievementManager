@@ -28,7 +28,7 @@ namespace SAM.Picker
     internal static class Program
     {
         [STAThread]
-        private static void Main()
+        internal static void Main()
         {
             if (API.Steam.GetInstallPath() == Application.StartupPath)
             {

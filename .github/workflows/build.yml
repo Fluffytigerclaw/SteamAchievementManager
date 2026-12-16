@@ -8,15 +8,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: microsoft/setup-msbuild@v2
-      - run: msbuild SAM.sln -restore -p:Configuration=Release -p:Platform=x86
+      - run: msbuild SAM.App/SAM.App.csproj -restore -p:Configuration=Release -p:Platform=x86
       - uses: actions/upload-artifact@v4
         with:
           name: SAM
-          path: upload/
+          path: dist/
       - name: release
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Compress-Archive -Path upload/* -DestinationPath SAM.zip
-          gh release create v7.1-fork SAM.zip --repo ${{ github.repository }} --target ${{ github.sha }} --title "SAM 7.1 (fork)" --notes "Altered version of gibbed/SteamAchievementManager: dark UI, parallel cached icon downloads. Unzip and run SAM.Picker.exe with Steam open."
+          Copy-Item LICENSE.txt dist/LICENSE.txt
+          Compress-Archive -Path "dist/Steam Achievement Manager.exe", dist/LICENSE.txt -DestinationPath SAM.zip
+          gh release create v7.2-fork SAM.zip --repo ${{ github.repository }} --target ${{ github.sha }} --title "SAM 7.2 (fork)" --notes "Altered version of gibbed/SteamAchievementManager. Unzip and open Steam Achievement Manager.exe with Steam running. New: single app, settings, themes, fade-in."

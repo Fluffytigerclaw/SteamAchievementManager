@@ -75,6 +75,17 @@ namespace SAM.Picker
             this._AppDataChangedCallback = client.CreateAndRegisterCallback<API.Callbacks.AppDataChanged>();
             this._AppDataChangedCallback.OnRun += this.OnAppDataChanged;
 
+            var settings = new ToolStripButton("Settings") { Alignment = ToolStripItemAlignment.Right };
+            settings.Click += (s, e) =>
+            {
+                using SAM.SettingsForm dialog = new();
+                dialog.ShowDialog(this);
+            };
+            this._PickerToolStrip.Items.Add(settings);
+            this._AddGameTextBox.ToolTipText = "Game ID (only needed if a game is missing)";
+            this._AddGameButton.Text = "Add by ID";
+            this._RefreshGamesButton.Text = "Refresh";
+            this.Text = "Steam Achievement Manager (fork) - double-click a game";
             SAM.Theme.Apply(this);
             this.AddGames();
         }
@@ -425,13 +436,13 @@ namespace SAM.Picker
 
             try
             {
-                Process.Start("SAM.Game.exe", info.Id.ToString(CultureInfo.InvariantCulture));
+                Process.Start(Application.ExecutablePath, info.Id.ToString(CultureInfo.InvariantCulture));
             }
             catch (Win32Exception)
             {
                 MessageBox.Show(
                     this,
-                    "Failed to start SAM.Game.exe.",
+                    "Failed to open that game.",
                     "Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
