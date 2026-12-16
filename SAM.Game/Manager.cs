@@ -27,7 +27,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using static SAM.Game.InvariantShorthand;
 using APITypes = SAM.API.Types;
@@ -39,7 +39,7 @@ namespace SAM.Game
         private readonly long _GameId;
         private readonly API.Client _SteamClient;
 
-        private readonly WebClient _IconDownloader = new();
+        private int _ActiveIconDownloads;
 
         private readonly List<Stats.AchievementInfo> _IconQueue = new();
         private readonly List<Stats.StatDefinition> _StatDefinitions = new();
@@ -86,8 +86,6 @@ namespace SAM.Game
             this._GameId = gameId;
             this._SteamClient = client;
 
-            this._IconDownloader.DownloadDataCompleted += this.OnIconDownload;
-
             string name = this._SteamClient.SteamApps001.GetAppData((uint)this._GameId, "name");
             if (name != null)
             {
@@ -103,6 +101,7 @@ namespace SAM.Game
 
             //this.UserStatsStoredCallback = new API.Callback(1102, new API.Callback.CallbackFunction(this.OnUserStatsStored));
 
+            SAM.Theme.Apply(this);
             this.RefreshStats();
         }
 
@@ -119,56 +118,48 @@ namespace SAM.Game
             }
         }
 
-        private void OnIconDownload(object sender, DownloadDataCompletedEventArgs e)
+        private void DownloadNextIcon()
         {
-            if (e.Error == null && e.Cancelled == false)
+            while (this._ActiveIconDownloads < 8 && this._IconQueue.Count > 0)
             {
-                var info = (Stats.AchievementInfo)e.UserState;
+                var info = this._IconQueue[0];
+                this._IconQueue.RemoveAt(0);
+                this._ActiveIconDownloads++;
+                this.DownloadIcon(info);
+            }
 
-                Bitmap bitmap;
+            this._DownloadStatusLabel.Text = $"Downloading {this._ActiveIconDownloads + this._IconQueue.Count} icons...";
+            this._DownloadStatusLabel.Visible = this._ActiveIconDownloads > 0;
+        }
+
+        private async void DownloadIcon(Stats.AchievementInfo info)
+        {
+            var file = info.IsAchieved == true ? info.IconNormal : info.IconLocked;
+            var uri = new Uri(_($"https://cdn.steamstatic.com/steamcommunity/public/images/apps/{this._GameId}/{file}"));
+
+            var bitmap = await Task.Run(() =>
+            {
                 try
                 {
-                    using (MemoryStream stream = new())
-                    {
-                        stream.Write(e.Result, 0, e.Result.Length);
-                        bitmap = new(stream);
-                    }
+                    var data = API.WebCache.Get(uri, TimeSpan.FromDays(30));
+                    using MemoryStream stream = new(data, false);
+                    using Bitmap source = new(stream);
+                    return new Bitmap(source);
                 }
                 catch (Exception)
                 {
-                    bitmap = null;
+                    return null;
                 }
+            });
 
-                this.AddAchievementIcon(info, bitmap);
-                this._AchievementListView.Update();
+            this._ActiveIconDownloads--;
+            if (this.IsDisposed == true)
+            {
+                return;
             }
 
+            this.AddAchievementIcon(info, bitmap);
             this.DownloadNextIcon();
-        }
-
-        private void DownloadNextIcon()
-        {
-            if (this._IconQueue.Count == 0)
-            {
-                this._DownloadStatusLabel.Visible = false;
-                return;
-            }
-
-            if (this._IconDownloader.IsBusy == true)
-            {
-                return;
-            }
-
-            this._DownloadStatusLabel.Text = $"Downloading {this._IconQueue.Count} icons...";
-            this._DownloadStatusLabel.Visible = true;
-
-            var info = this._IconQueue[0];
-            this._IconQueue.RemoveAt(0);
-
-
-            this._IconDownloader.DownloadDataAsync(
-                new Uri(_($"https://cdn.steamstatic.com/steamcommunity/public/images/apps/{this._GameId}/{(info.IsAchieved == true ? info.IconNormal : info.IconLocked)}")),
-                info);
         }
 
         private static string TranslateError(int id) => id switch
@@ -506,7 +497,7 @@ namespace SAM.Game
                     Checked = isAchieved,
                     Tag = info,
                     Text = info.Name,
-                    BackColor = (def.Permission & 3) == 0 ? Color.Black : Color.FromArgb(64, 0, 0),
+                    BackColor = (def.Permission & 3) == 0 ? SAM.Theme.Back : Color.FromArgb(64, 0, 0),
                 };
 
                 info.Item = item;

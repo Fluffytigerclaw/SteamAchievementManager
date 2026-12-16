@@ -1,4 +1,4 @@
-/* Copyright (c) 2024 Rick (rick 'at' gibbed 'dot' us)
+﻿/* Copyright (c) 2024 Rick (rick 'at' gibbed 'dot' us)
  *
  * This software is provided 'as-is', without any express or implied
  * warranty. In no event will the authors be held liable for any damages
@@ -29,7 +29,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.XPath;
 using static SAM.Picker.InvariantShorthand;
@@ -75,6 +75,7 @@ namespace SAM.Picker
             this._AppDataChangedCallback = client.CreateAndRegisterCallback<API.Callbacks.AppDataChanged>();
             this._AppDataChangedCallback.OnRun += this.OnAppDataChanged;
 
+            SAM.Theme.Apply(this);
             this.AddGames();
         }
 
@@ -101,10 +102,7 @@ namespace SAM.Picker
             this._PickerStatusLabel.Text = "Downloading game list...";
 
             byte[] bytes;
-            using (WebClient downloader = new())
-            {
-                bytes = downloader.DownloadData(new Uri("https://gib.me/sam/games.xml"));
-            }
+            bytes = API.WebCache.Get(new Uri("https://gib.me/sam/games.xml"), TimeSpan.FromHours(12));
 
             List<KeyValuePair<uint, string>> pairs = new();
             using (MemoryStream stream = new(bytes, false))
@@ -135,7 +133,7 @@ namespace SAM.Picker
             if (e.Error != null || e.Cancelled == true)
             {
                 this.AddDefaultGames();
-                MessageBox.Show(e.Error.ToString(), "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(e.Error?.ToString() ?? "Cancelled", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
 
             this.RefreshGames();
@@ -249,90 +247,65 @@ namespace SAM.Picker
             e.Index = index < 0 ? -1 : index;
         }
 
-        private void DoDownloadLogo(object sender, DoWorkEventArgs e)
+        private const int MaxLogoDownloads = 8;
+        private int _ActiveLogoDownloads;
+
+        // Runs on the UI thread; only the download and decode happen on the thread pool.
+        private void DownloadNextLogo()
         {
-            var info = (GameInfo)e.Argument;
+            while (this._ActiveLogoDownloads < MaxLogoDownloads && this._LogoQueue.TryDequeue(out var info) == true)
+            {
+                if (info.Item == null || info.Item.Bounds.IntersectsWith(this._GameListView.ClientRectangle) == false)
+                {
+                    this._LogosAttempting.Remove(info.ImageUrl);
+                    continue;
+                }
 
-            this._LogosAttempted.Add(info.ImageUrl);
+                this._ActiveLogoDownloads++;
+                this.DownloadLogo(info);
+            }
 
-            using (WebClient downloader = new())
+            this._DownloadStatusLabel.Text = $"Downloading {this._ActiveLogoDownloads + this._LogoQueue.Count} game icons...";
+            this._DownloadStatusLabel.Visible = this._ActiveLogoDownloads > 0;
+        }
+
+        private async void DownloadLogo(GameInfo info)
+        {
+            var url = info.ImageUrl;
+            var size = this._LogoImageList.ImageSize;
+            this._LogosAttempted.Add(url);
+
+            var bitmap = await Task.Run(() =>
             {
                 try
                 {
-                    var data = downloader.DownloadData(new Uri(info.ImageUrl));
-                    using (MemoryStream stream = new(data, false))
-                    {
-                        Bitmap bitmap = new(stream);
-                        e.Result = new LogoInfo(info.Id, bitmap);
-                    }
+                    var data = API.WebCache.Get(new Uri(url), TimeSpan.FromDays(30));
+                    using MemoryStream stream = new(data, false);
+                    using Bitmap source = new(stream);
+                    return new Bitmap(source, size);
                 }
                 catch (Exception)
                 {
-                    e.Result = new LogoInfo(info.Id, null);
+                    return null;
                 }
-            }
-        }
+            });
 
-        private void OnDownloadLogo(object sender, RunWorkerCompletedEventArgs e)
-        {
-            if (e.Error != null || e.Cancelled == true)
+            this._ActiveLogoDownloads--;
+            this._LogosAttempting.Remove(url);
+
+            if (this.IsDisposed == true)
             {
                 return;
             }
 
-            if (e.Result is LogoInfo logoInfo &&
-                logoInfo.Bitmap != null &&
-                this._Games.TryGetValue(logoInfo.Id, out var gameInfo) == true)
+            if (bitmap != null)
             {
-                this._GameListView.BeginUpdate();
-                var imageIndex = this._LogoImageList.Images.Count;
-                this._LogoImageList.Images.Add(gameInfo.ImageUrl, logoInfo.Bitmap);
-                gameInfo.ImageIndex = imageIndex;
-                this._GameListView.EndUpdate();
+                info.ImageIndex = this._LogoImageList.Images.Count;
+                this._LogoImageList.Images.Add(url, bitmap);
+                this._GameListView.Invalidate();
             }
 
             this.DownloadNextLogo();
-        }
-
-        private void DownloadNextLogo()
-        {
-            lock (this._LogoLock)
-            {
-
-                if (this._LogoWorker.IsBusy == true)
-                {
-                    return;
-                }
-
-                GameInfo info;
-                while (true)
-                {
-                    if (this._LogoQueue.TryDequeue(out info) == false)
-                    {
-                        this._DownloadStatusLabel.Visible = false;
-                        return;
-                    }
-
-                    if (info.Item == null)
-                    {
-                        continue;
-                    }
-
-                    if (this._FilteredGames.Contains(info) == false ||
-                        info.Item.Bounds.IntersectsWith(this._GameListView.ClientRectangle) == false)
-                    {
-                        this._LogosAttempting.Remove(info.ImageUrl);
-                        continue;
-                    }
-
-                    break;
-                }
-
-                this._DownloadStatusLabel.Text = $"Downloading {1 + this._LogoQueue.Count} game icons...";
-                this._DownloadStatusLabel.Visible = true;
-
-                this._LogoWorker.RunWorkerAsync(info);
-            }
         }
 
         private string GetGameImageUrl(uint id)

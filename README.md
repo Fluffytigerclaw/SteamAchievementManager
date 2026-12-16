@@ -18,3 +18,7 @@ There are some changes to the code since the last closed-source release:
 ## Attribution
 
 Most (if not all) icons are from the [Fugue Icons](https://p.yusukekamiyamane.com/) set.
+
+
+## Altered version
+This is a modified fork of gibbed/SteamAchievementManager, not the original: dark UI, parallel icon downloads, local cache. Builds are produced by GitHub Actions.

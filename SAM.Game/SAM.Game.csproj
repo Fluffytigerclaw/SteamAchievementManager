@@ -37,6 +37,7 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\SAM.Picker\Theme.cs" Link="Theme.cs" />
     <Compile Update="DoubleBufferedListView.cs">
       <SubType>Component</SubType>
     </Compile>
