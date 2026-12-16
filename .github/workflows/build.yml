@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -11,3 +13,10 @@ jobs:
         with:
           name: SAM
           path: upload/
+      - name: release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path upload/* -DestinationPath SAM.zip
+          gh release create v7.1-fork SAM.zip --repo ${{ github.repository }} --target ${{ github.sha }} --title "SAM 7.1 (fork)" --notes "Altered version of gibbed/SteamAchievementManager: dark UI, parallel cached icon downloads. Unzip and run SAM.Picker.exe with Steam open."
