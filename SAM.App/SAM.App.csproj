@@ -21,9 +21,9 @@
     <Reference Include="System.Windows.Forms" />
     <Compile Include="*.cs;..\SAM.API\**\*.cs;..\SAM.Game\**\*.cs;..\SAM.Picker\**\*.cs"
              Exclude="..\**\obj\**;..\**\GlobalSuppressions.cs" />
-    <EmbeddedResource Include="..\SAM.Game\Resources.resx" LogicalName="SAM.Game.Resources.resources" />
-    <EmbeddedResource Include="..\SAM.Game\Manager.resx" LogicalName="SAM.Game.Manager.resources" />
-    <EmbeddedResource Include="..\SAM.Picker\Resources.resx" LogicalName="SAM.Picker.Resources.resources" />
-    <EmbeddedResource Include="..\SAM.Picker\GamePicker.resx" LogicalName="SAM.Picker.GamePicker.resources" />
+    <EmbeddedResource Include="..\SAM.Game\Resources.resx" Link="Game\Resources.resx" LogicalName="SAM.Game.Resources.resources" />
+    <EmbeddedResource Include="..\SAM.Game\Manager.resx" Link="Game\Manager.resx" LogicalName="SAM.Game.Manager.resources" />
+    <EmbeddedResource Include="..\SAM.Picker\Resources.resx" Link="Picker\Resources.resx" LogicalName="SAM.Picker.Resources.resources" />
+    <EmbeddedResource Include="..\SAM.Picker\GamePicker.resx" Link="Picker\GamePicker.resx" LogicalName="SAM.Picker.GamePicker.resources" />
   </ItemGroup>
 </Project>
