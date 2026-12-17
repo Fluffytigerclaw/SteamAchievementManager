@@ -8,7 +8,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: microsoft/setup-msbuild@v2
-      - run: msbuild SAM.App/SAM.App.csproj -restore -p:Configuration=Release -p:Platform=x86
+      - name: build
+        run: |
+          msbuild SAM.App/SAM.App.csproj -restore -p:Configuration=Release -p:Platform=x86 | Tee-Object build.log
+          $code = $LASTEXITCODE
+          Select-String -Path build.log -Pattern ": error" | Select-Object -First 8 | ForEach-Object { "::error::$($_.Line.Trim())" }
+          exit $code
       - uses: actions/upload-artifact@v4
         with:
           name: SAM
