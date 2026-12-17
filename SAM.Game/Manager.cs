@@ -101,6 +101,7 @@ namespace SAM.Game
 
             //this.UserStatsStoredCallback = new API.Callback(1102, new API.Callback.CallbackFunction(this.OnUserStatsStored));
 
+            this.InitExtras(this._MainToolStrip);
             SAM.Theme.Apply(this);
             this.RefreshStats();
         }
@@ -755,6 +756,11 @@ namespace SAM.Game
 
         private void OnStore(object sender, EventArgs e)
         {
+            if (this.ConfirmStore() == false)
+            {
+                return;
+            }
+
             int achievements = this.StoreAchievements();
             if (achievements < 0)
             {
