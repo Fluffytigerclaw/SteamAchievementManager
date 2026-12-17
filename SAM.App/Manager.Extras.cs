@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace SAM.Game
@@ -26,8 +27,98 @@ namespace SAM.Game
             this.AddLink(links, "Guides", "https://steamcommunity.com/app/{0}/guides/");
             this.AddLink(links, "SteamDB", "https://steamdb.info/app/{0}/");
 
+            var restore = new ToolStripButton("Restore");
+            restore.Click += (s, e) => this.Restore();
+            var reset = new ToolStripButton("Fresh start");
+            reset.Click += (s, e) => this.FreshStart();
+
+            strip.Items.Add(restore);
+            strip.Items.Add(reset);
             strip.Items.Add(export);
             strip.Items.Add(links);
+        }
+
+        private string BackupFolder => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "SAM", "backups", this._GameId.ToString(CultureInfo.InvariantCulture));
+
+        private bool Backup() => this.TryWrite(Path.Combine(this.BackupFolder,
+            DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture) + ".csv"));
+
+        // Only stages the old values; the user still reviews and commits them.
+        private void Restore()
+        {
+            Directory.CreateDirectory(this.BackupFolder);
+            using OpenFileDialog dialog = new() { Filter = "CSV|*.csv", InitialDirectory = this.BackupFolder };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+            string text;
+            try { text = File.ReadAllText(dialog.FileName); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                MessageBox.Show(this, e.Message, "Could not open", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            var saved = new Dictionary<string, string>();
+            foreach (Match m in Regex.Matches(text, "^(achievement|stat),\"((?:[^\"]|\"\")*)\",\"(?:[^\"]|\"\")*\",\"?([^\"\r\n]*)", RegexOptions.Multiline))
+            {
+                saved[m.Groups[1].Value + ":" + m.Groups[2].Value.Replace("\"\"", "\"")] = m.Groups[3].Value;
+            }
+
+            int skipped = 0;
+            foreach (ListViewItem item in this._AchievementListView.Items)
+            {
+                if (item.Tag is Stats.AchievementInfo a && saved.TryGetValue("achievement:" + a.Id, out var value) &&
+                    bool.TryParse(value, out var achieved) && item.Checked != achieved)
+                {
+                    if ((a.Permission & 3) != 0) skipped++;
+                    else item.Checked = achieved;
+                }
+            }
+
+            foreach (var stat in this._Statistics)
+            {
+                if (saved.TryGetValue("stat:" + stat.Id, out var value) == false) continue;
+                try
+                {
+                    if (stat is Stats.IntStatInfo i) i.IntValue = int.Parse(value, CultureInfo.InvariantCulture);
+                    else if (stat is Stats.FloatStatInfo f) f.FloatValue = float.Parse(value, CultureInfo.InvariantCulture);
+                }
+                catch (Exception e) when (e is Stats.StatIsProtectedException || e is FormatException || e is OverflowException)
+                {
+                    skipped++;
+                }
+            }
+            this._StatisticsDataGridView.Refresh();
+
+            MessageBox.Show(this,
+                $"Backup loaded ({skipped} protected or invalid entries skipped). Press Commit Changes to apply.\n" +
+                "Achievements hidden by a filter are not restored, and Steam unlock times cannot be restored.",
+                "Restore", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void FreshStart()
+        {
+            using Form dialog = new()
+            {
+                Text = "Fresh start", FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false,
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new System.Drawing.Size(380, 130),
+            };
+            var label = new Label { Left = 12, Top = 12, Width = 356, Height = 40, Text = "This locks ALL achievements and resets stats for this game.\nType RESET to continue." };
+            var box = new TextBox { Left = 12, Top = 58, Width = 356 };
+            var ok = new Button { Left = 278, Top = 92, Width = 90, Text = "Reset", Enabled = false, DialogResult = DialogResult.OK };
+            box.TextChanged += (s, e) => ok.Enabled = box.Text == "RESET";
+            dialog.Controls.AddRange(new Control[] { label, box, ok });
+            SAM.Theme.Style(dialog);
+
+            if (dialog.ShowDialog(this) != DialogResult.OK || this.Backup() == false) return;
+
+            if (this._SteamClient.SteamUserStats.ResetAllStats(true) == false || this.Store() == false)
+            {
+                MessageBox.Show(this, "Steam did not accept the reset.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            this.RefreshStats();
         }
 
         private void AddLink(ToolStripDropDownButton menu, string text, string format)
@@ -92,9 +183,7 @@ namespace SAM.Game
                 return false;
             }
 
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SAM", "backups", this._GameId.ToString(CultureInfo.InvariantCulture));
-            return this.TryWrite(Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture) + ".csv"));
+            return this.Backup();
         }
     }
 }
