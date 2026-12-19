@@ -45,11 +45,88 @@ namespace SAM.Game
                 this._AchievementListView.Sort();
             };
 
+            var checkSel = new ToolStripButton("Check selected");
+            checkSel.Click += (s, e) => this.SetSelected(true);
+            var uncheckSel = new ToolStripButton("Uncheck selected");
+            uncheckSel.Click += (s, e) => this.SetSelected(false);
+            strip.Items.Add(checkSel);
+            strip.Items.Add(uncheckSel);
+
+            // Ctrl+Z / Ctrl+Y for ticks that have not been committed yet.
+            this._AchievementListView.ItemChecked += (s, e) =>
+            {
+                if (this._IsUpdatingAchievementList || this._Replaying || e.Item.Tag is not Stats.AchievementInfo a) return;
+                this._Undo.Push((a.Id, e.Item.Checked));
+                this._Redo.Clear();
+            };
+            this.KeyPreview = true;
+            this.KeyDown += (s, e) =>
+            {
+                if (e.Control && e.KeyCode == Keys.Z) { this.Replay(this._Undo, this._Redo, false); e.Handled = true; }
+                else if (e.Control && e.KeyCode == Keys.Y) { this.Replay(this._Redo, this._Undo, true); e.Handled = true; }
+            };
+
+            var statMenu = new ContextMenuStrip();
+            statMenu.Items.Add("Revert this stat", null, (s, e) => this.RevertStats(false));
+            statMenu.Items.Add("Revert all stats", null, (s, e) => this.RevertStats(true));
+            this._StatisticsDataGridView.ContextMenuStrip = statMenu;
+
             strip.Items.Add(restore);
             strip.Items.Add(reset);
             strip.Items.Add(export);
             strip.Items.Add(links);
         }
+
+        private readonly Stack<(string Id, bool State)> _Undo = new();
+        private readonly Stack<(string Id, bool State)> _Redo = new();
+        private bool _Replaying;
+
+        private void SetSelected(bool state)
+        {
+            foreach (ListViewItem item in this._AchievementListView.SelectedItems)
+            {
+                if (item.Tag is Stats.AchievementInfo a && (a.Permission & 3) == 0) item.Checked = state;
+            }
+        }
+
+        // Moves the latest tick from one stack to the other and applies the old state.
+        private void Replay(Stack<(string Id, bool State)> from, Stack<(string Id, bool State)> to, bool apply)
+        {
+            while (from.Count > 0)
+            {
+                var (id, state) = from.Pop();
+                var item = this._AchievementListView.Items.Cast<ListViewItem>()
+                    .FirstOrDefault(i => i.Tag is Stats.AchievementInfo a && a.Id == id);
+                if (item == null) continue; // hidden by a filter
+
+                to.Push((id, state));
+                this._Replaying = true;
+                item.Checked = apply ? state : !state;
+                this._Replaying = false;
+                return;
+            }
+        }
+
+        private void RevertStats(bool all)
+        {
+            var targets = all
+                ? this._Statistics.ToList()
+                : this._StatisticsDataGridView.SelectedCells.Cast<DataGridViewCell>()
+                    .Select(c => c.OwningRow.DataBoundItem as Stats.StatInfo).Where(x => x != null).Distinct().ToList();
+            foreach (var stat in targets)
+            {
+                try
+                {
+                    if (stat is Stats.IntStatInfo i) i.IntValue = i.OriginalValue;
+                    else if (stat is Stats.FloatStatInfo f) f.FloatValue = f.OriginalValue;
+                }
+                catch (Stats.StatIsProtectedException) { }
+            }
+            this._StatisticsDataGridView.Refresh();
+        }
+
+        private static string Old(Stats.StatInfo s) =>
+            Convert.ToString(s is Stats.IntStatInfo i ? i.OriginalValue : s is Stats.FloatStatInfo f ? (object)f.OriginalValue : null, CultureInfo.InvariantCulture);
 
         private ToolStripButton _ProtectedOnly;
         private readonly AchievementSorter _Sorter = new();
@@ -207,7 +284,7 @@ namespace SAM.Game
                     lines.Add((item.Checked ? "+ Unlock " : "- Lock ") + a.Name);
                 }
             }
-            lines.AddRange(this._Statistics.Where(s => s.IsModified).Select(s => "~ Stat " + s.DisplayName));
+            lines.AddRange(this._Statistics.Where(s => s.IsModified).Select(s => $"~ {s.DisplayName}: {Old(s)} -> {Convert.ToString(s.Value, CultureInfo.InvariantCulture)}"));
 
             if (lines.Count == 0) return true;
 
