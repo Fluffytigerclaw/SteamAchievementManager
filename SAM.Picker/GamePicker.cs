@@ -82,6 +82,17 @@ namespace SAM.Picker
                 dialog.ShowDialog(this);
             };
             this._PickerToolStrip.Items.Add(settings);
+            this._ShowHiddenButton = new ToolStripButton("Show hidden") { CheckOnClick = true, Alignment = ToolStripItemAlignment.Right };
+            this._ShowHiddenButton.Click += (s, e) => this.RefreshGames();
+            this._PickerToolStrip.Items.Add(this._ShowHiddenButton);
+
+            var menu = new ContextMenuStrip();
+            var pin = menu.Items.Add("Pin / unpin");
+            var hide = menu.Items.Add("Hide / unhide");
+            pin.Click += (s, e) => this.ToggleSelected(Library.Pinned);
+            hide.Click += (s, e) => this.ToggleSelected(Library.Hidden);
+            this._GameListView.ContextMenuStrip = menu;
+
             this._AddGameTextBox.ToolTipText = "Game ID (only needed if a game is missing)";
             this._AddGameButton.Text = "Add by ID";
             this._RefreshGamesButton.Text = "Refresh";
@@ -152,6 +163,15 @@ namespace SAM.Picker
             this.DownloadNextLogo();
         }
 
+        private ToolStripButton _ShowHiddenButton;
+
+        private void ToggleSelected(HashSet<uint> set)
+        {
+            if (this._GameListView.SelectedIndices.Count == 0) return;
+            Library.Toggle(set, this._FilteredGames[this._GameListView.SelectedIndices[0]].Id);
+            this.RefreshGames();
+        }
+
         private void RefreshGames()
         {
             var nameSearch = this._SearchGameTextBox.Text.Length > 0
@@ -164,10 +184,16 @@ namespace SAM.Picker
             var wantJunk = this._FilterJunkMenuItem.Checked == true;
 
             this._FilteredGames.Clear();
-            foreach (var info in this._Games.Values.OrderBy(gi => gi.Name))
+            foreach (var info in this._Games.Values.OrderBy(gi => Library.Pinned.Contains(gi.Id) ? 0 : 1).ThenBy(gi => gi.Name))
             {
                 if (nameSearch != null &&
-                    info.Name.IndexOf(nameSearch, StringComparison.OrdinalIgnoreCase) < 0)
+                    info.Name.IndexOf(nameSearch, StringComparison.OrdinalIgnoreCase) < 0 &&
+                    info.Id.ToString(CultureInfo.InvariantCulture).Contains(nameSearch) == false)
+                {
+                    continue;
+                }
+
+                if (Library.Hidden.Contains(info.Id) && this._ShowHiddenButton.Checked == false)
                 {
                     continue;
                 }
@@ -204,7 +230,7 @@ namespace SAM.Picker
             var info = this._FilteredGames[e.ItemIndex];
             e.Item = info.Item = new()
             {
-                Text = info.Name,
+                Text = (Library.Pinned.Contains(info.Id) ? "\u2605 " : "") + info.Name,
                 ImageIndex = info.ImageIndex,
             };
         }

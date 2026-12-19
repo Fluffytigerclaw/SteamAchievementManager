@@ -460,6 +460,11 @@ namespace SAM.Game
                     continue;
                 }
 
+                if (this._ProtectedOnly != null && this._ProtectedOnly.Checked && (def.Permission & 3) == 0)
+                {
+                    continue;
+                }
+
                 bool wanted = (wantLocked == false && wantUnlocked == false) || isAchieved switch
                 {
                     true => wantUnlocked,
@@ -472,7 +477,8 @@ namespace SAM.Game
 
                 if (textSearch != null)
                 {
-                    if (def.Name.IndexOf(textSearch, StringComparison.OrdinalIgnoreCase) < 0 &&
+                    if (def.Id.IndexOf(textSearch, StringComparison.OrdinalIgnoreCase) < 0 &&
+                        def.Name.IndexOf(textSearch, StringComparison.OrdinalIgnoreCase) < 0 &&
                         def.Description.IndexOf(textSearch, StringComparison.OrdinalIgnoreCase) < 0)
                     {
                         continue;

@@ -1,4 +1,4 @@
-// Added in this altered version: change preview, backups, export, links.
+﻿// Added in this altered version: change preview, backups, export, links.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -32,10 +32,45 @@ namespace SAM.Game
             var reset = new ToolStripButton("Fresh start");
             reset.Click += (s, e) => this.FreshStart();
 
+            this._ProtectedOnly = new ToolStripButton("Protected only") { CheckOnClick = true, ToolTipText = "Show only achievements Steam will not let you change" };
+            this._ProtectedOnly.Click += (s, e) => this.GetAchievements();
+            strip.Items.Add(this._ProtectedOnly);
+
+            // Click a column header to sort; click again to reverse.
+            this._AchievementListView.ListViewItemSorter = this._Sorter;
+            this._AchievementListView.ColumnClick += (s, e) =>
+            {
+                this._Sorter.Descending = this._Sorter.Column == e.Column && this._Sorter.Descending == false;
+                this._Sorter.Column = e.Column;
+                this._AchievementListView.Sort();
+            };
+
             strip.Items.Add(restore);
             strip.Items.Add(reset);
             strip.Items.Add(export);
             strip.Items.Add(links);
+        }
+
+        private ToolStripButton _ProtectedOnly;
+        private readonly AchievementSorter _Sorter = new();
+
+        private class AchievementSorter : System.Collections.IComparer
+        {
+            public int Column;
+            public bool Descending;
+
+            public int Compare(object x, object y)
+            {
+                var a = (Stats.AchievementInfo)((ListViewItem)x).Tag;
+                var b = (Stats.AchievementInfo)((ListViewItem)y).Tag;
+                int result = this.Column switch
+                {
+                    1 => string.Compare(a.Description, b.Description, StringComparison.OrdinalIgnoreCase),
+                    2 => Nullable.Compare(a.UnlockTime, b.UnlockTime),
+                    _ => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase),
+                };
+                return this.Descending ? -result : result;
+            }
         }
 
         private string BackupFolder => Path.Combine(
