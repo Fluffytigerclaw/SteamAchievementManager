@@ -71,6 +71,10 @@ namespace SAM.Game
             statMenu.Items.Add("Revert all stats", null, (s, e) => this.RevertStats(true));
             this._StatisticsDataGridView.ContextMenuStrip = statMenu;
 
+            var schedule = new ToolStripButton("Commit at time...");
+            schedule.Click += (s, e) => this.ScheduleCommit(schedule);
+            strip.Items.Add(schedule);
+
             strip.Items.Add(restore);
             strip.Items.Add(reset);
             strip.Items.Add(export);
@@ -127,6 +131,60 @@ namespace SAM.Game
 
         private static string Old(Stats.StatInfo s) =>
             Convert.ToString(s is Stats.IntStatInfo i ? i.OriginalValue : s is Stats.FloatStatInfo f ? (object)f.OriginalValue : null, CultureInfo.InvariantCulture);
+
+        private System.Windows.Forms.Timer _ScheduleTimer;
+        private bool _Preconfirmed;
+
+        // Commits your ticked changes at a chosen time. Steam stamps the unlock
+        // with the real time of the commit; the app cannot change that.
+        private void ScheduleCommit(ToolStripButton button)
+        {
+            if (this._ScheduleTimer != null)
+            {
+                this._ScheduleTimer.Dispose();
+                this._ScheduleTimer = null;
+                button.Text = "Commit at time...";
+                return;
+            }
+
+            using Form dialog = new()
+            {
+                Text = "Commit at time", FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false,
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new System.Drawing.Size(340, 120),
+            };
+            var label = new Label { Left = 12, Top = 12, Width = 316, Height = 36, Text = "Pick when to commit. Keep this window open until then (Steam counts it as playing the game)." };
+            var picker = new DateTimePicker { Left = 12, Top = 56, Width = 220, Format = DateTimePickerFormat.Custom, CustomFormat = "ddd d MMM  HH:mm", Value = DateTime.Now.AddMinutes(5) };
+            var ok = new Button { Left = 250, Top = 84, Width = 78, Text = "Schedule", DialogResult = DialogResult.OK };
+            dialog.Controls.AddRange(new Control[] { label, picker, ok });
+            SAM.Theme.Style(dialog);
+
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            var at = picker.Value;
+            if (at <= DateTime.Now)
+            {
+                MessageBox.Show(this, "Pick a time in the future.", "Commit at time");
+                return;
+            }
+            if (this.ConfirmStore() == false) return;
+
+            this._ScheduleTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            this._ScheduleTimer.Tick += (s, e) =>
+            {
+                var left = at - DateTime.Now;
+                if (left.TotalSeconds > 0)
+                {
+                    button.Text = $"Cancel ({left:hh\\:mm\\:ss})";
+                    return;
+                }
+                this._ScheduleTimer.Dispose();
+                this._ScheduleTimer = null;
+                button.Text = "Commit at time...";
+                this._Preconfirmed = true;
+                this.OnStore(this, EventArgs.Empty);
+                this._Preconfirmed = false;
+            };
+            this._ScheduleTimer.Start();
+        }
 
         private ToolStripButton _ProtectedOnly;
         private readonly AchievementSorter _Sorter = new();
@@ -276,6 +334,8 @@ namespace SAM.Game
         // Preview the changes, then back up. False means do not commit.
         private bool ConfirmStore()
         {
+            if (this._Preconfirmed) return this.Backup();
+
             List<string> lines = new();
             foreach (ListViewItem item in this._AchievementListView.Items)
             {

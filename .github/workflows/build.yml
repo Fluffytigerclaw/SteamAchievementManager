@@ -25,4 +25,4 @@ jobs:
         run: |
           Copy-Item LICENSE.txt dist/LICENSE.txt
           Compress-Archive -Path "dist/Steam Achievement Manager.exe", dist/LICENSE.txt -DestinationPath SAM.zip
-          gh release create v7.6-fork SAM.zip --repo ${{ github.repository }} --target ${{ github.sha }} --title "SAM 7.6 (fork)" --notes "Altered version of gibbed/SteamAchievementManager. Unzip and open Steam Achievement Manager.exe with Steam running. Single app, settings, themes, fade-in, change preview, auto backups, CSV export, game links, restore, fresh start, sorting, protected filter, pin/hide games, undo/redo, bulk select, stat revert."
+          gh release create v7.7-fork SAM.zip --repo ${{ github.repository }} --target ${{ github.sha }} --title "SAM 7.7 (fork)" --notes "Altered version of gibbed/SteamAchievementManager. Unzip and open Steam Achievement Manager.exe with Steam running. Single app, settings, themes, fade-in, change preview, auto backups, CSV export, game links, restore, fresh start, sorting, protected filter, pin/hide games, undo/redo, bulk select, stat revert, scheduled commit."
