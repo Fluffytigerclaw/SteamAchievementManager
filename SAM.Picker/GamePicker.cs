@@ -163,6 +163,13 @@ namespace SAM.Picker
             this.DownloadNextLogo();
         }
 
+        private void OnFilterTimer(object sender, EventArgs e)
+        {
+            this._FilterTimer.Stop();
+            this.RefreshGames();
+            this._SearchGameTextBox.Focus();
+        }
+
         private ToolStripButton _ShowHiddenButton;
 
         private void ToggleSelected(HashSet<uint> set)
@@ -339,7 +346,7 @@ namespace SAM.Picker
             {
                 info.ImageIndex = this._LogoImageList.Images.Count;
                 this._LogoImageList.Images.Add(url, bitmap);
-                this._GameListView.Invalidate();
+                if (info.Item != null) this._GameListView.Invalidate(info.Item.Bounds);
             }
 
             this.DownloadNextLogo();
@@ -382,13 +389,18 @@ namespace SAM.Picker
                 return;
             }
 
-            var imageUrl = GetGameImageUrl(info.Id);
-            if (string.IsNullOrEmpty(imageUrl) == true)
+            if (info.UrlChecked == false)
+            {
+                info.UrlChecked = true;
+                var found = GetGameImageUrl(info.Id);
+                info.ImageUrl = string.IsNullOrEmpty(found) ? null : found;
+            }
+
+            var imageUrl = info.ImageUrl;
+            if (imageUrl == null)
             {
                 return;
             }
-
-            info.ImageUrl = imageUrl;
 
             int imageIndex = this._LogoImageList.Images.IndexOfKey(imageUrl);
             if (imageIndex >= 0)
@@ -516,9 +528,15 @@ namespace SAM.Picker
             this.DownloadNextLogo();
         }
 
+        private System.Windows.Forms.Timer _FilterTimer;
+
         private void OnFilterUpdate(object sender, EventArgs e)
         {
-            this.RefreshGames();
+            this._FilterTimer ??= new System.Windows.Forms.Timer { Interval = 150 };
+            this._FilterTimer.Stop();
+            this._FilterTimer.Tick -= this.OnFilterTimer;
+            this._FilterTimer.Tick += this.OnFilterTimer;
+            this._FilterTimer.Start();
 
             // Compatibility with _GameListView SearchForVirtualItemEventHandler (otherwise _SearchGameTextBox loose focus on KeyUp)
             this._SearchGameTextBox.Focus();

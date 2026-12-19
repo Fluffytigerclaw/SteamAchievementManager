@@ -40,6 +40,7 @@ namespace SAM.Picker
         }
 
         public string ImageUrl;
+        public bool UrlChecked;
 
         public ListViewItem Item;
 

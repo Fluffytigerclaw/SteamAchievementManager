@@ -438,8 +438,12 @@ namespace SAM.Game
 
             this._IsUpdatingAchievementList = true;
 
-            this._AchievementListView.Items.Clear();
             this._AchievementListView.BeginUpdate();
+            this._AchievementListView.Items.Clear();
+            // Sorting on every Add is O(n^2 log n): add everything, sort once.
+            var sorting = this._AchievementListView.Sorting;
+            this._AchievementListView.Sorting = SortOrder.None;
+            List<ListViewItem> batch = new();
             //this.Achievements.Clear();
 
             bool wantLocked = this._DisplayLockedOnlyButton.Checked == true;
@@ -526,9 +530,12 @@ namespace SAM.Game
                 info.ImageIndex = 0;
 
                 this.AddAchievementToIconQueue(info, false);
-                this._AchievementListView.Items.Add(item);
+                batch.Add(item);
             }
 
+            this._AchievementListView.Items.AddRange(batch.ToArray());
+            this._AchievementListView.Sorting = sorting;
+            this._AchievementListView.Sort();
             this._AchievementListView.EndUpdate();
             this._IsUpdatingAchievementList = false;
 
@@ -913,8 +920,20 @@ namespace SAM.Game
             this.GetAchievements();
         }
 
+        private System.Windows.Forms.Timer _FilterTimer;
+
         private void OnFilterUpdate(object sender, KeyEventArgs e)
         {
+            this._FilterTimer ??= new System.Windows.Forms.Timer { Interval = 150 };
+            this._FilterTimer.Stop();
+            this._FilterTimer.Tick -= this.OnFilterTimer;
+            this._FilterTimer.Tick += this.OnFilterTimer;
+            this._FilterTimer.Start();
+        }
+
+        private void OnFilterTimer(object sender, EventArgs e)
+        {
+            this._FilterTimer.Stop();
             this.GetAchievements();
         }
     }

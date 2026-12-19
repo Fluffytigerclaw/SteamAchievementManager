@@ -1,4 +1,4 @@
-// Added in this altered version (not part of the original SAM).
+﻿// Added in this altered version (not part of the original SAM).
 using System;
 using System.IO;
 using System.Net;
@@ -15,6 +15,9 @@ namespace SAM.API
         static WebCache()
         {
             ServicePointManager.DefaultConnectionLimit = 8;
+            ServicePointManager.Expect100Continue = false;
+            ServicePointManager.UseNagleAlgorithm = false;
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         }
 
         // maxAge: how long a cached copy is used without re-downloading.
